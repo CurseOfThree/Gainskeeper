@@ -40,6 +40,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest gainskeeper.apk gainskeeper-watch.apk --title "Gainskeeper (build ${{ github.run_number }})" --notes "Latest build from ${{ github.sha }}" --latest
+          gh release create latest gainskeeper.apk gainskeeper-watch.apk --title "Gainskeeper (build ${{ github.run_number }})" --notes "$(git log -1 --pretty=%s)" --latest
 permissions:
   contents: write

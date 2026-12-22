@@ -81,3 +81,14 @@ window.GK_WEAR={ ok:GK_NATIVE(), last:'',
   on(fn){ if(!this.ok) return; try{ GK_PLUGIN('WearBridge').addListener('action',ev=>{ try{ fn(ev); }catch(e){} }); }catch(e){ this.ok=false; } },
   async status(){ if(!this.ok) return {nodes:0}; try{ return await GK_PLUGIN('WearBridge').status(); }catch(e){ return {nodes:0,error:String(e&&e.message||e)}; } }
 };
+// In-app updates from the GitHub release (Android app only).
+window.GK_UPDATE={
+  REPO:'CurseOfThree/gainskeeper',
+  available:()=>GK_NATIVE(),
+  async info(){ try{ return await GK_PLUGIN('AppUpdater').info(); }catch(e){ return null; } },
+  async latest(){ const r=await fetch('https://api.github.com/repos/'+this.REPO+'/releases/latest',{headers:{Accept:'application/vnd.github+json'},cache:'no-store'}); if(!r.ok) throw new Error('GitHub answered '+r.status); const j=await r.json();
+    const m=String(j.name||'').match(/build\s+(\d+)/i); const a=(j.assets||[]).find(x=>x.name==='gainskeeper.apk'); if(!m||!a) return null;
+    return {build:+m[1],url:a.browser_download_url,size:a.size,notes:String(j.body||'').trim(),date:j.published_at}; },
+  async install(url,onPct){ const P=GK_PLUGIN('AppUpdater'); let h=null; try{ h=await P.addListener('progress',ev=>onPct&&onPct(ev.pct)); }catch(e){} try{ await P.install({url}); } finally { try{ h&&h.remove&&h.remove(); }catch(e){} } },
+  async openSettings(){ try{ await GK_PLUGIN('AppUpdater').openInstallSettings(); }catch(e){} }
+};

@@ -8,7 +8,7 @@ function render(){
   else if(S.ui.inWorkout&&S.active){ h=viewWorkout(); tb.hidden=true; }
   else {
     S.ui.inWorkout=false; tb.hidden=false;
-    const v={train:viewTrain,plan:viewPlan,progress:viewProgress,fuel:viewFuel,library:viewLibrary}[S.tab]; h=header()+'<main>'+v()+'</main>';
+    const v={train:viewTrain,plan:viewPlan,progress:viewProgress,fuel:viewFuel,library:viewLibrary}[S.tab]; h=header()+'<main>'+updateBanner()+v()+'</main>';
     tb.innerHTML='<div class="tabs" role="tablist">'+TABS.map(t=>'<button class="tab" role="tab" data-act="tab" data-v="'+t[0]+'"'+(S.tab===t[0]?' aria-current="page" aria-selected="true"':' aria-selected="false"')+'>'+ICON[t[0]]+t[1]+'</button>').join('')+'</div>';
   }
   if(window.GK_AWAKE) GK_AWAKE.set(!!(S.ui.inWorkout&&S.active&&S.profile.awake));
@@ -39,6 +39,22 @@ async function autoBackup(force){
   catch(e){ lsSet(LS_BK,Object.assign(b,{err:String((e&&e.message)||e).slice(0,140)})); }
 }
 function backupAgeDays(){ const b=bkInfo(); const t=Math.max(b.auto||0,b.manual||0); return t?Math.floor((Date.now()-t)/864e5):null; }
+/* ---------- in-app updates ---------- */
+const LS_UPD='gainskeeper.update';
+async function checkUpdate(force){
+  if(!window.GK_UPDATE||!GK_UPDATE.available()) return; const st=lsGet(LS_UPD)||{}; const now=Date.now();
+  if(!force&&st.checked&&now-st.checked<6*3600e3){ if(st.rel&&st.cur&&st.rel.build>st.cur) S.ui.upd=st.rel; return; }
+  try{ const inf=await GK_UPDATE.info(); const rel=await GK_UPDATE.latest(); const cur=inf?+inf.versionCode:0;
+    lsSet(LS_UPD,Object.assign(st,{checked:now,cur,rel,canInstall:inf&&inf.canInstall,err:''}));
+    S.ui.upd=rel&&rel.build>cur?rel:null; if(force&&!S.ui.upd) toast('You have the latest build ('+cur+').'); render(); }
+  catch(e){ lsSet(LS_UPD,Object.assign(st,{checked:now,err:String(e&&e.message||e)})); if(force){ toast('Could not check for updates: '+(e&&e.message||e)); render(); } }
+}
+function updateBanner(){
+  const u=S.ui.upd; if(!u) return ''; const st=lsGet(LS_UPD)||{}; if(st.later===u.build) return '';
+  const p=S.ui.updBusy; const note=(u.notes||'').split('\n')[0].replace(/^[-*\s]+/,'').slice(0,140);
+  return '<div class="updbar" role="status"><div class="grow"><b>Update ready: build '+u.build+'</b><div class="tiny muted">'+(note?esc(note):'You have build '+(st.cur||'?'))+'</div>'+(S.ui.updErr?'<div class="tiny" style="color:var(--red)">'+esc(S.ui.updErr)+'</div>':'')+'</div>'+
+    (p!=null?'<span class="num small">'+(p<0?'Downloading…':p+'%')+'</span>':'<button class="btn sm pri" data-act="updnow">Update</button><button class="btn sm ghost" data-act="updlater" aria-label="Hide until the next update">Later</button>')+'</div>';
+}
 function restBody(){ const a=S.active; if(!a) return ''; for(const e of a.ex){ if(e.sets.some(s=>!s.done)) return 'Next: '+e.name; } return 'Rest over.'; }
 function tickClock(){
   document.body.classList.toggle('resting',!!(S.rest&&!$('#restbar').hidden)); document.body.classList.toggle('hasnb',!!$('#nextbar'));
@@ -269,6 +285,14 @@ const H={
     S.ui.imp={text:'',res:null,busy:false,err:'',images:[]}; S.ui.planTab='program'; S.ui.bpid=p.id; S.ui.bw=0; S.ui.bd=0; toast('Program saved.'); render(); },
   cxall:()=>cxAll(),
   cx:el=>{ const c=el.closest('.card'); const col=lsGet(LS_COLL)||{}; const k=c.dataset.ck; const on=!c.classList.contains('cc'); c.classList.toggle('cc',on); if(on) col[k]=1; else delete col[k]; lsSet(LS_COLL,col); cxLabel(); const t=c.querySelector('h2,h3,.lbl'); el.setAttribute('aria-expanded',on?'false':'true'); el.setAttribute('aria-label',(on?'Expand ':'Minimise ')+(t?t.textContent.trim():'')); },
+  updlater:()=>{ const st=lsGet(LS_UPD)||{}; st.later=S.ui.upd&&S.ui.upd.build; lsSet(LS_UPD,st); render(); },
+  updcheck:()=>{ toast('Checking…'); checkUpdate(true); },
+  updnow:async()=>{ const u=S.ui.upd; if(!u||S.ui.updBusy!=null) return; S.ui.updErr='';
+    const inf=await GK_UPDATE.info(); if(inf&&!inf.canInstall){ S.ui.updErr='Android needs your OK first: allow Gainskeeper to install apps on the screen that opens, then come back and tap Update again.'; render(); GK_UPDATE.openSettings(); return; }
+    await autoBackup(true); S.ui.updBusy=-1; render();
+    try{ await GK_UPDATE.install(u.url,pct=>{ S.ui.updBusy=pct; const el=document.querySelector('.updbar .num'); if(el) el.textContent=pct<0?'Downloading…':pct+'%'; }); S.ui.updBusy=null; S.ui.updErr='Tap Update on the Android screen. Your log stays as it is.'; }
+    catch(e){ S.ui.updBusy=null; S.ui.updErr='Update failed: '+(e&&e.message||e); }
+    render(); },
   setupdone:()=>{ S.profile.setup=true; saveProfile(); render(); },
   settarget:el=>{ S.profile.target=+el.dataset.v; saveProfile(); render(); },
   setday:el=>{ const v=+el.dataset.v; const a=S.profile.days||[]; S.profile.days=a.includes(v)?a.filter(x=>x!==v):a.concat(v); saveProfile(); render(); },
@@ -367,5 +391,7 @@ document.addEventListener('visibilitychange',()=>{ if(!document.hidden) tickCloc
 /* ---------- init ---------- */
 loadLocal(); if(S.active) S.ui.inWorkout=false; render(); connect();
 if(window.GK_WORKOUT) GK_WORKOUT.init(handleRemote); if(window.GK_WEAR) GK_WEAR.on(handleRemote); syncOutside(true);
+setTimeout(()=>checkUpdate(false),4000);
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') checkUpdate(false); });
 setTimeout(()=>{ const b=bkInfo(); if(!b.auto||Date.now()-b.auto>7*864e5) autoBackup(true); },3000);
 })();

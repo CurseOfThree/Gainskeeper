@@ -16,7 +16,7 @@ if(!g.includes('signingConfigs')){
 }
 // manifest: exact alarms for the rest timer (auto-granted on Android 13+), storage for backups on Android 9 and older
 const mf='android/app/src/main/AndroidManifest.xml'; let m=fs.readFileSync(mf,'utf8');
-const perms=['<uses-permission android:name="android.permission.USE_EXACT_ALARM" />','<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />','<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29" />'];
+const perms=['<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />','<uses-permission android:name="android.permission.USE_EXACT_ALARM" />','<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />','<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29" />'];
 perms.forEach(x=>{ if(!m.includes(x.split('"')[1])) m=m.replace('</manifest>','    '+x+'\n</manifest>'); });
 if(!m.includes('requestLegacyExternalStorage')) m=m.replace('<application','<application android:requestLegacyExternalStorage="true"');
 fs.writeFileSync(mf,m);
