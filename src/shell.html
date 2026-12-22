@@ -46,16 +46,12 @@ p{margin:0}.muted{color:var(--muted)}.small{font-size:13px}.tiny{font-size:12px}
 .unitsw{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin-right:6px;flex:none}
 .unitsw button{background:transparent;border:0;color:var(--muted);font:600 13px/1 var(--body);padding:8px 11px;min-height:34px;cursor:pointer}
 .unitsw button[aria-pressed="true"]{background:var(--blue);color:var(--blue-ink)}
-.nextbar{position:sticky;bottom:calc(70px + env(safe-area-inset-bottom,0px));z-index:18;margin-top:12px;background:var(--panel);border:1px solid var(--blue);border-radius:14px;padding:10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.28)}
-body.resting .nextbar{bottom:calc(132px + env(safe-area-inset-bottom,0px))}
-.nextbar.done{border-color:var(--line);text-align:center}
-.nb-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}.nb-top b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.nb-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.step{display:flex;align-items:center;border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.step button{width:42px;height:44px;border:0;background:var(--raised);color:var(--ink);font:600 22px/1 var(--body);cursor:pointer}
-.step span{min-width:64px;text-align:center;display:flex;flex-direction:column;line-height:1.05}.step span b{font-size:18px}.step small{font-size:11px;color:var(--muted)}
-.nb-done{flex:1 1 110px;min-height:46px}
-@media (max-width:380px){.step span{min-width:52px}.step button{width:38px}}
+.nextbar{position:fixed;left:50%;transform:translateX(-50%);width:min(640px,calc(100% - 2*max(16px,env(safe-area-inset-left,0px))));bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:19;display:flex;align-items:center;gap:8px;background:var(--raised);border:1px solid var(--line);border-left:3px solid var(--blue);border-radius:10px;padding:5px 6px 5px 10px;box-shadow:0 4px 14px rgba(0,0,0,.22)}
+body.resting .nextbar{display:none}
+.nb-txt{flex:1;min-width:0;background:none;border:0;padding:2px 0;color:var(--ink);font:inherit;text-align:left;cursor:pointer;display:flex;flex-direction:column;line-height:1.2}
+.nb-txt b,.nb-txt span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nb-txt b{font-size:14px}.nb-txt span{font-size:12.5px;color:var(--muted)}
+.nextbar .btn{flex:none;min-height:36px;padding:0 16px}
+body.hasnb #app{padding-bottom:150px}
 .eqtag{background:none;border:0;padding:2px 0;margin:0;color:var(--blue);font:inherit;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
 .eqchips{margin:6px 0 4px}
 .quote{margin:6px 0 10px;font-size:13.5px;line-height:1.4;color:var(--muted);text-wrap:pretty}
@@ -107,9 +103,14 @@ textarea{min-height:110px;resize:vertical}
 .ss{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;background:var(--yellow);color:var(--yellow-ink);font:700 12px var(--body);margin-right:6px}
 .ex{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
 .ex.ssb{border-left:4px solid var(--yellow)}
-.drag{flex:none;width:30px;height:40px;margin:-6px 4px -6px -6px;border:0;background:transparent;color:var(--muted);display:flex;align-items:center;justify-content:center;cursor:grab;touch-action:none;border-radius:8px}
-.drag svg{width:12px;height:20px;fill:currentColor}
+.drag{display:flex;width:calc(100% + 24px);height:20px;margin:-12px -12px 2px;border:0;border-radius:12px 12px 0 0;background:transparent;color:var(--muted);align-items:center;justify-content:center;cursor:grab;touch-action:none}
+.drag svg{width:22px;height:9px;fill:currentColor;opacity:.75}
 .drag:active{cursor:grabbing;color:var(--ink)}
+.linkrow{display:flex;justify-content:center;margin:-6px 0 4px}
+.linkrow button{display:inline-flex;align-items:center;gap:6px;background:none;border:1px dashed var(--line);border-radius:999px;color:var(--muted);font:500 12px var(--body);padding:3px 10px;min-height:28px;cursor:pointer}
+.linkrow svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.linkrow.on button{border:1px solid var(--yellow);color:var(--ink);background:color-mix(in srgb,var(--yellow) 14%,transparent)}
+body.dragmode .linkrow{visibility:hidden}
 .ex.dragging{position:relative;z-index:30;box-shadow:0 10px 28px rgba(0,0,0,.35);border-color:var(--blue);transition:none}
 .ex.shifting{transition:transform .15s ease}
 .hint{font-size:13px;color:var(--muted);margin-top:2px}.hint.b{color:var(--blue)}

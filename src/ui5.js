@@ -41,7 +41,7 @@ async function autoBackup(force){
 function backupAgeDays(){ const b=bkInfo(); const t=Math.max(b.auto||0,b.manual||0); return t?Math.floor((Date.now()-t)/864e5):null; }
 function restBody(){ const a=S.active; if(!a) return ''; for(const e of a.ex){ if(e.sets.some(s=>!s.done)) return 'Next: '+e.name; } return 'Rest over.'; }
 function tickClock(){
-  document.body.classList.toggle('resting',!!(S.rest&&!$('#restbar').hidden));
+  document.body.classList.toggle('resting',!!(S.rest&&!$('#restbar').hidden)); document.body.classList.toggle('hasnb',!!$('#nextbar'));
   if(window.GK_REST) GK_REST.sync(S.rest&&!S.rest.fired?S.rest.end:0,restBody());
   const el=$('#elapsed'); if(el&&S.active){ const s=Math.max(0,Math.floor((Date.now()-S.active.start)/1000)); el.textContent=Math.floor(s/3600)?Math.floor(s/3600)+':'+pad2(Math.floor(s%3600/60))+':'+pad2(s%60):pad2(Math.floor(s/60))+':'+pad2(s%60); }
   const rb=$('#restbar'); if(!S.rest||!S.ui.inWorkout){ rb.hidden=true; return; }
@@ -68,7 +68,9 @@ function handleRemote(m){ const a=S.active; if(!m) return; if(m.a==='hello'){ if
 function completeSet(i,j,already){ const a=S.active; if(!a) return; const e=a.ex[i]; if(!e) return; const s=e.sets[j]; if(!s) return;
   if(s.kg===''||s.kg==null){ const g=setKgGuess(e,j); if(g!=null&&!(e.target&&e.target.timed)) s.kg=g; }
   if(s.reps===''&&s.tr!=='') s.reps=s.tr; s.done=true; if(!already) try{ navigator.vibrate&&navigator.vibrate(20); }catch(x){}
-  startRest(e.target.rest||90); saveActive(); render(); syncOutside(true); }
+  const g=ssGroupOf(a,i); const later=g.some(k=>k>i&&a.ex[k].sets[j]&&!a.ex[k].sets[j].done);
+  if(later){ S.rest=null; const rb=$('#restbar'); if(rb) rb.hidden=true; } else startRest(e.target.rest||90);
+  saveActive(); render(); syncOutside(true); }
 function startRest(sec){
   if(!S.profile.rest||(S.active&&S.active.past)) return; S.rest={end:Date.now()+sec*1000,total:sec,fired:false};
   const rb=$('#restbar'); rb.innerHTML='<div class="in"><span id="rl" class="small">Rest</span><span class="t num" id="rt"></span><span class="grow"></span><button class="btn sm" data-act="rest30">+30s</button><button class="btn sm" data-act="restskip">Skip</button></div>'; rb.hidden=false; tickClock();
@@ -220,6 +222,9 @@ const H={
   rmset:el=>{ const e=S.active.ex[+el.dataset.i]; if(e.sets.length>1){ e.sets.pop(); saveActive(); render(); } },
   usesug:el=>{ const e=S.active.ex[+el.dataset.i]; e.sets.forEach(s=>{ if(!s.done) s.kg=e.sug.kg; }); saveActive(); render(); },
   addex:()=>addExercise(),
+  sslink:el=>{ const e=S.active&&S.active.ex[+el.dataset.i]; if(!e) return; e.link=!e.link; saveActive(); render(); },
+  nbartoggle:()=>{ S.profile.nbar=S.profile.nbar===false; saveProfile(); render(); },
+  nbgo:el=>{ const c=document.querySelector('.ex[data-exi="'+el.dataset.i+'"]'); if(c) c.scrollIntoView({block:'center',behavior:'smooth'}); },
   exmove:el=>{ const i=+el.dataset.i; exMove(i,i+(+el.dataset.v)); },
   exsug:el=>{ S.ui.addEx=el.dataset.v; addExercise(); },
   addgrp:el=>{ S.ui.addGrp=S.ui.addGrp===el.dataset.v?null:el.dataset.v; const b=$('#exsug'); if(b) b.innerHTML=exSugHTML(S.ui.addEx); },
@@ -285,14 +290,14 @@ const H={
 };
 /* ---------- drag to reorder exercises ---------- */
 let DRAG=null;
-function exMove(from,to){ const ex=S.active&&S.active.ex; if(!ex||to<0||to>=ex.length||from===to) return; const [m]=ex.splice(from,1); ex.splice(to,0,m); saveActive(); render(); }
+function exMove(from,to){ const ex=S.active&&S.active.ex; if(!ex||to<0||to>=ex.length||from===to) return; if(from>0) ex[from-1].link=false; const [m]=ex.splice(from,1); m.link=false; ex.splice(to,0,m); if(to>0) ex[to-1].link=false; saveActive(); render(); }
 document.addEventListener('pointerdown',ev=>{ const hd=ev.target.closest&&ev.target.closest('[data-drag]'); if(!hd||!S.active) return; ev.preventDefault();
   const list=[...document.querySelectorAll('#app .ex[data-exi]')]; const card=hd.closest('.ex'); const from=list.indexOf(card); if(from<0) return;
   const sy=window.scrollY; const rects=list.map(c=>{ const r=c.getBoundingClientRect(); return {top:r.top+sy,h:r.height}; });
   const gap=list.length>1?Math.max(0,rects[1].top-(rects[0].top+rects[0].h)):10;
   DRAG={card,list,rects,from,to:from,startY:ev.clientY,sy,y:ev.clientY,gap,raf:0};
   try{ hd.setPointerCapture(ev.pointerId); }catch(e){}
-  card.classList.add('dragging'); list.forEach(c=>{ if(c!==card) c.classList.add('shifting'); });
+  card.classList.add('dragging'); document.body.classList.add('dragmode'); list.forEach(c=>{ if(c!==card) c.classList.add('shifting'); });
   try{ navigator.vibrate&&navigator.vibrate(15); }catch(e){}
   const loop=()=>{ if(!DRAG) return; const y=DRAG.y, H=window.innerHeight; if(y<90) window.scrollBy(0,-Math.ceil((90-y)/6)); else if(y>H-110) window.scrollBy(0,Math.ceil((y-(H-110))/6)); dragUpdate(); DRAG.raf=requestAnimationFrame(loop); }; DRAG.raf=requestAnimationFrame(loop);
 },{passive:false});
@@ -303,7 +308,7 @@ function dragUpdate(){ const d=DRAG; const dy=d.y-d.startY+(window.scrollY-d.sy)
   d.list.forEach((c,k)=>{ if(k===d.from) return; let t=0; if(d.from<to&&k>d.from&&k<=to) t=-sh; else if(to<d.from&&k>=to&&k<d.from) t=sh; c.style.transform=t?'translateY('+t+'px)':''; });
 }
 document.addEventListener('pointermove',ev=>{ if(!DRAG) return; ev.preventDefault(); DRAG.y=ev.clientY; },{passive:false});
-function dragEnd(){ if(!DRAG) return; const d=DRAG; DRAG=null; cancelAnimationFrame(d.raf); d.list.forEach(c=>{ c.style.transform=''; c.classList.remove('dragging','shifting'); }); if(d.to!==d.from) exMove(d.from,d.to); }
+function dragEnd(){ if(!DRAG) return; const d=DRAG; DRAG=null; cancelAnimationFrame(d.raf); d.list.forEach(c=>{ c.style.transform=''; c.classList.remove('dragging','shifting'); }); document.body.classList.remove('dragmode'); if(d.to!==d.from) exMove(d.from,d.to); }
 document.addEventListener('pointerup',dragEnd); document.addEventListener('pointercancel',dragEnd);
 document.addEventListener('keydown',ev=>{ if(ev.key==='Enter'&&ev.target&&ev.target.id==='addex'){ ev.preventDefault(); addExercise(); } });
 document.addEventListener('focusin',ev=>{ if(ev.target&&ev.target.id==='addex') setTimeout(()=>{ try{ ev.target.scrollIntoView({block:'start',behavior:'smooth'}); }catch(e){} },350); });

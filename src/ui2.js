@@ -205,7 +205,7 @@ function unitSw(key,name){ const u=U(key); return '<div class="unitsw" role="gro
 function exCard(e,i,hist){
   const t=e.target; const h=(hist[e.key]||[])[0];
   const meta=[t.repsText?t.sets+' × '+t.repsText:t.sets+' sets',t.rpe?('RPE '+t.rpe):'',t.rest?('rest '+t.rest+'s'):''].filter(Boolean).join(' · ');
-  let x='<div class="ex '+(e.ss?'ssb':'')+'" data-exi="'+i+'"><div class="row between"><button type="button" class="drag" data-drag="'+i+'" aria-label="Drag to reorder '+esc(e.name)+'" title="Drag to reorder"><svg viewBox="0 0 12 20" aria-hidden="true"><circle cx="3" cy="4" r="1.6"/><circle cx="9" cy="4" r="1.6"/><circle cx="3" cy="10" r="1.6"/><circle cx="9" cy="10" r="1.6"/><circle cx="3" cy="16" r="1.6"/><circle cx="9" cy="16" r="1.6"/></svg></button><div class="grow">'+(e.ss?'<span class="ss">'+e.ss+'</span>':'')+'<span class="exn">'+esc(e.name)+'</span></div>'+(e.target&&e.target.timed?'':unitSw(e.key,e.name))+ask('rx'+e.id,'Remove','rmex',String(i))+'</div>';
+  let x='<div class="ex '+(e.ss?'ssb':'')+'" data-exi="'+i+'"><button type="button" class="drag" data-drag="'+i+'" aria-label="Drag to reorder '+esc(e.name)+'" title="Drag to reorder"><svg viewBox="0 0 20 8" aria-hidden="true"><circle cx="4" cy="2" r="1.5"/><circle cx="10" cy="2" r="1.5"/><circle cx="16" cy="2" r="1.5"/><circle cx="4" cy="6" r="1.5"/><circle cx="10" cy="6" r="1.5"/><circle cx="16" cy="6" r="1.5"/></svg></button><div class="row between"><div class="grow">'+(e.ss?'<span class="ss">'+e.ss+'</span>':'')+'<span class="exn">'+esc(e.name)+'</span></div>'+(e.target&&e.target.timed?'':unitSw(e.key,e.name))+ask('rx'+e.id,'Remove','rmex',String(i))+'</div>';
   x+='<div class="hint num">'+esc(meta)+(meta?' · ':'')+eqTag(e.key,e.name)+'</div>'+eqChooser(e.key)+(t.raw?'<div class="hint">Sheet: '+esc(t.raw)+'</div>':'')+(e.note?'<div class="hint">'+esc(e.note)+'</div>':'');
   if(h) x+='<div class="hint num">Last: '+h.sets.map(s=>dU(s.kg,e.key)+'×'+s.reps).join(', ')+' · '+fdate(h.date)+'</div>';
   if(e.sug) x+='<div class="hint b num">Try '+fw(e.sug.kg,e.key)+' × '+e.sug.reps+' <button class="btn sm ghost" data-act="usesug" data-i="'+i+'">Use</button></div><div class="hint">'+esc(e.sug.note)+'</div>';
@@ -214,25 +214,34 @@ function exCard(e,i,hist){
   x+='<div class="row" style="margin-top:8px"><button class="btn sm ghost" data-act="addset" data-i="'+i+'">+ Set</button><button class="btn sm ghost" data-act="rmset" data-i="'+i+'">− Set</button><span class="grow"></span><button class="btn sm ghost" data-act="exmove" data-i="'+i+'" data-v="-1" aria-label="Move '+esc(e.name)+' up"'+(i===0?' disabled':'')+'>↑</button><button class="btn sm ghost" data-act="exmove" data-i="'+i+'" data-v="1" aria-label="Move '+esc(e.name)+' down"'+(i===S.active.ex.length-1?' disabled':'')+'>↓</button></div></div>';
   return x;
 }
-function nextSet(a){ a=a||S.active; if(!a) return null; for(let i=0;i<a.ex.length;i++){ const e=a.ex[i]; for(let j=0;j<e.sets.length;j++) if(!e.sets[j].done) return {i,j,e,s:e.sets[j]}; } return null; }
+function ssNorm(a){ a=a||S.active; if(!a) return; const ex=a.ex;
+  if(ex.some(e=>e.link===undefined)) ex.forEach((e,k)=>{ if(e.link===undefined){ const n=ex[k+1]; e.link=!!(e.ss&&n&&n.ss&&n.ss.charCodeAt(0)===e.ss.charCodeAt(0)+1); } });
+  if(ex.length) ex[ex.length-1].link=false;
+  ssGroups(a).forEach(g=>g.forEach((k,m)=>{ ex[k].ss=g.length>1?String.fromCharCode(65+m):null; })); }
+function ssGroups(a){ a=a||S.active; const out=[]; let cur=[]; (a?a.ex:[]).forEach((e,k)=>{ cur.push(k); if(!e.link){ out.push(cur); cur=[]; } }); if(cur.length) out.push(cur); return out; }
+function ssGroupOf(a,i){ return ssGroups(a).find(g=>g.includes(i))||[i]; }
+function nextSet(a){ a=a||S.active; if(!a) return null;
+  for(const g of ssGroups(a)){ const max=Math.max(...g.map(k=>a.ex[k].sets.length)); for(let j=0;j<max;j++) for(const k of g){ const e=a.ex[k]; if(e.sets[j]&&!e.sets[j].done) return {i:k,j,e,s:e.sets[j]}; } }
+  return null; }
 function setKgGuess(e,j){ const s=e.sets[j]; if(s.kg!==''&&s.kg!=null&&!isNaN(s.kg)) return +s.kg; for(let k=j-1;k>=0;k--){ const v=e.sets[k].kg; if(v!==''&&v!=null&&!isNaN(v)) return +v; } if(e.sug&&e.sug.kg) return e.sug.kg; return null; }
 function setRepsGuess(s){ const v=s.reps!==''&&s.reps!=null?s.reps:(s.tr||''); return v; }
-function nextBar(){ const a=S.active; if(!a||a.past) return ''; const n=nextSet(); if(!n) return '<div class="nextbar done"><span class="small">Every set is ticked. Finish when you are ready.</span></div>';
+function nextBar(){ const a=S.active; if(!a||a.past||S.profile.nbar===false) return ''; const n=nextSet();
+  if(!n) return '<div class="nextbar" id="nextbar"><span class="nb-txt small">All sets ticked. Finish when ready.</span></div>';
   const e=n.e, t=e.target||{}; const kg=setKgGuess(e,n.j); const reps=setRepsGuess(n.s);
-  return '<div class="nextbar" id="nextbar"><div class="nb-top"><b>'+esc(e.name)+'</b><span class="tiny muted num">Set '+(n.j+1)+' of '+e.sets.length+'</span></div><div class="nb-row">'+
-    (t.timed?'':'<div class="step" role="group" aria-label="Weight"><button type="button" data-act="nbstep" data-f="kg" data-v="-1" aria-label="Less weight">−</button><span class="num"><b>'+(kg==null?'–':dU(kg,e.key))+'</b><small>'+U(e.key)+'</small></span><button type="button" data-act="nbstep" data-f="kg" data-v="1" aria-label="More weight">+</button></div>')+
-    '<div class="step" role="group" aria-label="'+(t.timed?'Seconds':'Reps')+'"><button type="button" data-act="nbstep" data-f="reps" data-v="-1" aria-label="Fewer">−</button><span class="num"><b>'+(reps===''?'–':esc(reps))+'</b><small>'+(t.timed?'sec':'reps')+'</small></span><button type="button" data-act="nbstep" data-f="reps" data-v="1" aria-label="More">+</button></div>'+
-    '<button type="button" class="btn pri nb-done" data-act="nbdone">Done set</button></div></div>';
+  const what=(t.timed||kg==null?'':dU(kg,e.key)+' '+U(e.key)+' × ')+(reps===''?'?':esc(reps))+(t.timed?' sec':'');
+  return '<div class="nextbar" id="nextbar"><button type="button" class="nb-txt" data-act="nbgo" data-i="'+n.i+'" aria-label="Go to '+esc(e.name)+'"><b>'+(e.ss?e.ss+'. ':'')+esc(e.name)+'</b><span class="num">Set '+(n.j+1)+'/'+e.sets.length+' · '+what+'</span></button><button type="button" class="btn sm pri" data-act="nbdone">Done</button></div>';
 }
 function viewWorkout(){
+  ssNorm();
   const a=S.active; const hist=L.buildHist(S.sessions); const done=a.ex.reduce((n,e)=>n+e.sets.filter(s=>s.done).length,0);
   let h='<div class="top"><div class="grow"><h2>'+(a.editing?'Editing: ':'')+esc(a.title)+'</h2><div class="small muted num">'+(a.past?'':'<span id="elapsed"></span> · ')+done+' sets done</div></div><button class="btn sm" data-act="leave">Back</button></div>';
   const rl=L.recLevel((S.profile.rec||{})[today()]); if(rl==='low'&&!a.past) h+='<div class="notice" style="margin-bottom:10px">Low recovery today. Keep weights where they feel safe and trim a set or two if form slips.</div>';
   h+=warmupCard(a);
   if(a.wake){ h+='<div class="notice" style="margin-bottom:10px"><b>Wake-up flow first:</b> '+L.WAKE.map(esc).join('. ')+'.</div>'; }
   h+='<div class="card"><label class="lbl" for="wdate">Date of this session</label><input type="date" id="wdate" data-in="wdate" max="'+today()+'" value="'+esc(a.date)+'">'+(a.past?'<p class="tiny muted" style="margin-top:6px">Logging for an earlier date. No timer or rest countdown.</p>':'')+'</div>';
-  const rb=S.profile.rest; h+='<div class="row" style="margin-bottom:10px"><button class="chip" data-act="resttoggle" aria-pressed="'+rb+'">Rest timer '+(rb?'on':'off')+'</button><button class="chip" data-act="awaketoggle" aria-pressed="'+!!S.profile.awake+'">Screen '+(S.profile.awake?'stays on':'can sleep')+'</button>'+(window.GK_NATIVE&&GK_NATIVE()?'<button class="chip" data-act="wnotiftoggle" aria-pressed="'+(S.profile.wnotif!==false)+'">Lock screen controls '+(S.profile.wnotif!==false?'on':'off')+'</button>':'')+'</div>';
-  h+=a.ex.map((e,i)=>exCard(e,i,hist)).join('');
+  const rb=S.profile.rest; h+='<div class="row" style="margin-bottom:10px"><button class="chip" data-act="resttoggle" aria-pressed="'+rb+'">Rest timer '+(rb?'on':'off')+'</button><button class="chip" data-act="awaketoggle" aria-pressed="'+!!S.profile.awake+'">Screen '+(S.profile.awake?'stays on':'can sleep')+'</button><button class="chip" data-act="nbartoggle" aria-pressed="'+(S.profile.nbar!==false)+'">Next set bar '+(S.profile.nbar!==false?'on':'off')+'</button>'+(window.GK_NATIVE&&GK_NATIVE()?'<button class="chip" data-act="wnotiftoggle" aria-pressed="'+(S.profile.wnotif!==false)+'">Lock screen controls '+(S.profile.wnotif!==false?'on':'off')+'</button>':'')+'</div>';
+  const LINK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>';
+  h+=a.ex.map((e,i)=>exCard(e,i,hist)+(i<a.ex.length-1?'<div class="linkrow'+(e.link?' on':'')+'"><button type="button" data-act="sslink" data-i="'+i+'" aria-pressed="'+!!e.link+'" aria-label="'+(e.link?'Unlink '+esc(e.name)+' and '+esc(a.ex[i+1].name):'Superset '+esc(e.name)+' with '+esc(a.ex[i+1].name))+'">'+LINK+(e.link?'Superset · tap to unlink':'Link as superset')+'</button></div>':'')).join('');
   buildExNames(hist);
   h+='<div class="card" id="addcard"><label class="lbl" for="addex">Add an exercise</label><div class="row"><input class="grow" id="addex" data-in="addex" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Start typing a name" value="'+esc(S.ui.addEx)+'"><button class="btn" data-act="addex">Add</button></div><div id="exsug" class="exsug" role="listbox" aria-label="Matching exercises">'+exSugHTML(S.ui.addEx)+'</div></div>';
   h+='<div class="card"><label class="lbl" for="wnotes">Notes</label><textarea id="wnotes" data-in="wnotes" placeholder="How did it feel?">'+esc(a.notes)+'</textarea></div>';
